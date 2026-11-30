@@ -8,6 +8,38 @@ import { toast } from "sonner";
 import Link from "next/link";
 import RaceEntryDeadlineClock, { isDeadlinePassed } from "@/components/racing/race-entry-deadline-clock";
 
+// Saddlecloth colours for runner numbers 1 to 8 (repeats from 9).
+const CLOTHS = [
+  { bg: "#D32F2F", fg: "#FFFFFF", border: "#D32F2F" },
+  { bg: "#FFFFFF", fg: "#1E293B", border: "#94A3B8" },
+  { bg: "#1976D2", fg: "#FFFFFF", border: "#1976D2" },
+  { bg: "#FBC02D", fg: "#412402", border: "#FBC02D" },
+  { bg: "#2E7D32", fg: "#FFFFFF", border: "#2E7D32" },
+  { bg: "#212121", fg: "#FFFFFF", border: "#212121" },
+  { bg: "#F57C00", fg: "#FFFFFF", border: "#F57C00" },
+  { bg: "#EC407A", fg: "#FFFFFF", border: "#EC407A" },
+];
+
+// Course badge colours, handed out in the order courses first appear.
+const COURSE_COLOURS = [
+  { bg: "#E1F5EE", fg: "#085041" },
+  { bg: "#EEEDFE", fg: "#3C3489" },
+  { bg: "#FAECE7", fg: "#712B13" },
+  { bg: "#E6F1FB", fg: "#0C447C" },
+  { bg: "#FAEEDA", fg: "#633806" },
+  { bg: "#FBEAF0", fg: "#72243E" },
+];
+
+// Race Name convention: "Course | Race name". Without a "|" the name is shown as before.
+function splitRaceName(name?: string | null): { course: string | null; title: string } {
+  if (!name) return { course: null, title: "" };
+  const idx = name.indexOf("|");
+  if (idx === -1) return { course: null, title: name.trim() };
+  const course = name.slice(0, idx).trim();
+  const title = name.slice(idx + 1).trim();
+  return { course: course || null, title };
+}
+
 export default function EnterTipsContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -33,6 +65,7 @@ export default function EnterTipsContent() {
   const [meetingDate, setMeetingDate] = useState<string | null>(null);
   const [firstRaceTime, setFirstRaceTime] = useState<string | null>(null);
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
+  const [organiserNote, setOrganiserNote] = useState<string | null>(null);
 
   useEffect(() => {
     const interval = setInterval(() => setTick(t => t + 1), 1000);
@@ -60,7 +93,15 @@ export default function EnterTipsContent() {
 
       setMeeting(meetingData);
       setRaces(racesData ?? []);
-            // Already entered? Open the entry for editing (the lock still applies).
+
+      // The organiser's note (same field as the leaderboard note), shown at the top of the pick screen.
+      if (groupId) {
+        const { data: g } = await supabase.from("groups").select("leaderboard_note").eq("id", groupId).maybeSingle();
+        const note = (g as any)?.leaderboard_note;
+        if (typeof note === "string" && note.trim()) setOrganiserNote(note.trim());
+      }
+
+      // Already entered? Open the entry for editing (the lock still applies).
       let existingQuery = supabase.from("entries").select("id, participant_name, selections")
         .eq("meeting_id", meetingId).eq("user_email", user.email ?? "");
       if (groupId) existingQuery = existingQuery.eq("group_id", groupId);
@@ -115,10 +156,11 @@ export default function EnterTipsContent() {
     if (bestChance === raceId && !newVal) setBestChance(null);
   };
 
-    const allSelected = races.length > 0 && races.every(r => selections[r.id]);
+  const allSelected = races.length > 0 && races.every(r => selections[r.id]);
   const isNonRunner = (race: any, horseName?: string | null) =>
     !!horseName && (race.horses || []).some((h: any) => h.name === horseName && h.non_runner);
   const hasNonRunnerPick = races.some(r => isNonRunner(r, selections[r.id]));
+
   // Lock time shown to players: first race minus 30 minutes (HH:MM).
   const lockLabel = (() => {
     if (!firstRaceTime || !/^\d{2}:\d{2}$/.test(firstRaceTime)) return null;
@@ -128,13 +170,20 @@ export default function EnterTipsContent() {
     return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
   })();
 
-    const handleSubmit = async () => {
+  // Courses in the order they appear, for badge colours and the summary line.
+  const courseList = Array.from(
+    new Set(races.map(r => splitRaceName(r.race_name).course).filter(Boolean) as string[])
+  );
+  const courseStyle = (course: string) =>
+    COURSE_COLOURS[Math.max(0, courseList.indexOf(course)) % COURSE_COLOURS.length];
+
+  const handleSubmit = async () => {
     if (isDeadlinePassed(meetingDate!, firstRaceTime!)) {
       toast.error("Entry deadline has passed. Picks are now locked.");
       return;
     }
     if (hasNonRunnerPick) {
-    toast.error("One or more of your picks is a non-runner. Please change them first.");
+      toast.error("One or more of your picks is a non-runner. Please change them first.");
       return;
     }
     const selArray = races.map(r => ({
@@ -329,8 +378,22 @@ export default function EnterTipsContent() {
         )}
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-slate-900">{meeting.name}</h1>
-          <p className="text-slate-500 mt-1">
-           Pick one horse per race · Mark your <span className="text-amber-500 font-semibold">Best Chance</span> for double points
+
+          <p className="mt-2 text-sm font-medium text-slate-600">
+            {races.length} race{races.length !== 1 ? "s" : ""}
+            {courseList.length > 0 && ` · ${courseList.join(", ")}`}
+            {lockLabel && ` · Picks close ${lockLabel}`}
+          </p>
+
+          {organiserNote && (
+            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+              <p className="text-xs font-semibold uppercase tracking-wider text-amber-700 mb-1">Organiser&apos;s note</p>
+              <p className="text-sm text-amber-900 whitespace-pre-wrap">{organiserNote}</p>
+            </div>
+          )}
+
+          <p className="text-slate-500 mt-4">
+            Pick one horse per race · Mark your <span className="text-amber-500 font-semibold">Best Chance</span> for double points
           </p>
           <p className="text-xs text-slate-400 mt-2">
             If a horse you pick is a non-runner and you haven&apos;t changed it by the lock, it is replaced by the S.P. favourite.
@@ -342,83 +405,119 @@ export default function EnterTipsContent() {
           )}
           {hasNonRunnerPick && (
             <div className="mt-3 rounded-xl border-2 border-red-400 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
-            ⚠️ One or more of your picks is a non-runner. Choose another horse in each affected race, then tap {editingEntryId ? "Update my picks" : "Submit Entry"}.
+              ⚠️ One or more of your picks is a non-runner. Choose another horse in each affected race, then tap {editingEntryId ? "Update my picks" : "Submit Entry"}.
             </div>
-          )} 
+          )}
         </div>
+
         <div className="space-y-4 mb-8">
-          {races.map(race => (
-            <div key={race.id} className="bg-white rounded-2xl p-5 border border-slate-100">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Race {race.race_number}</span>
-                  {race.race_name && <h3 className="font-semibold text-slate-900">{race.race_name}</h3>}
-                  {race.race_time && <p className="text-xs text-slate-400 mt-0.5">🕐 {race.race_time}</p>}
-                </div>
-                <button
-                  onClick={() => setBestChance(bestChance === race.id ? null : race.id)}
-                  disabled={!selections[race.id]}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
-                    bestChance === race.id
-                      ? "bg-amber-400 border-amber-400 text-white"
-                      : "border-slate-200 text-slate-400 hover:border-amber-300 hover:text-amber-500 disabled:opacity-30"
-                  }`}
-                >
-                  <Star className="w-3.5 h-3.5" />
-                  Best Chance
-                </button>
-              </div>
-              <div className="flex flex-col gap-2">
-                {(race.horses || []).map((horse: any) => (
-                 <button key={horse.name}
-                    disabled={!!horse.non_runner && selections[race.id] !== horse.name}
-                    onClick={() => handleSelect(race.id, selections[race.id] === horse.name ? "" : horse.name)}
-                    className={`flex items-start gap-3 px-4 py-3 rounded-xl border text-sm font-medium transition-all text-left w-full ${
-                      horse.non_runner
-                        ? "bg-red-50 border-red-200 text-slate-400 cursor-not-allowed"
-                        : selections[race.id] === horse.name
-                        ? "bg-slate-900 border-slate-900 text-white"
-                        : "bg-slate-50 border-slate-200 text-slate-700 hover:border-slate-400"
+          {races.map(race => {
+            const { course, title } = splitRaceName(race.race_name);
+            const cs = course ? courseStyle(course) : null;
+            return (
+              <div key={race.id} className="bg-white rounded-2xl p-5 border border-slate-100">
+                <div className="flex items-center justify-between gap-3 mb-4">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {course && cs && (
+                        <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full" style={{ background: cs.bg, color: cs.fg }}>
+                          {course}
+                        </span>
+                      )}
+                      <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Race {race.race_number}</span>
+                      {race.race_time && <span className="text-xs text-slate-400">🕐 {race.race_time}</span>}
+                    </div>
+                    {title && <h3 className="font-semibold text-slate-900 mt-1">{title}</h3>}
+                  </div>
+                  <button
+                    onClick={() => setBestChance(bestChance === race.id ? null : race.id)}
+                    disabled={!selections[race.id]}
+                    className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
+                      bestChance === race.id
+                        ? "bg-amber-400 border-amber-400 text-white"
+                        : "border-slate-200 text-slate-400 hover:border-amber-300 hover:text-amber-500 disabled:opacity-30"
                     }`}
                   >
-                    <span className={`text-sm font-bold w-6 text-center flex-shrink-0 mt-0.5 ${selections[race.id] === horse.name ? "text-slate-300" : "text-slate-400"}`}>
-                      {horse.number}
-                    </span>
-                    <div className="flex-1 min-w-0">
-                    <div className={`font-semibold text-base leading-tight ${horse.non_runner ? "line-through" : ""}`}>
-                        {horse.name}
-                        {horse.non_runner && <span className="ml-2 text-xs font-bold text-red-600 no-underline">Non-runner</span>}
-                      </div>
-                      <div className={`text-xs mt-1 leading-snug ${selections[race.id] === horse.name ? "text-slate-300" : "text-slate-500"}`}>
-                        {horse.jockey?.trim() ? `J. ${horse.jockey}` : ""}
-                        {horse.jockey?.trim() && horse.trainer?.trim() ? " · " : ""}
-                        {horse.trainer?.trim() ? `T. ${horse.trainer}` : ""}
-                        {!horse.jockey?.trim() && !horse.trainer?.trim() && <span className="italic opacity-50">No jockey/trainer info</span>}
-                      </div>
-                    </div>
-                    {selections[race.id] === horse.name && (
-                      <div className="flex-shrink-0 mt-0.5">
-                        <CheckCircle className="w-5 h-5 text-amber-400" />
-                      </div>
-                    )}
+                    <Star className="w-3.5 h-3.5" />
+                    Best Chance
                   </button>
-                ))}
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  {(race.horses || []).map((horse: any, hi: number) => {
+                    const selected = selections[race.id] === horse.name;
+                    const nr = !!horse.non_runner;
+                    const n = Number(horse.number) || hi + 1;
+                    const cloth = CLOTHS[(((n - 1) % 8) + 8) % 8];
+                    const form = typeof horse.form === "string" ? horse.form.trim() : "";
+                    return (
+                      <button key={horse.name}
+                        aria-pressed={selected}
+                        disabled={nr && !selected}
+                        onClick={() => handleSelect(race.id, selected ? "" : horse.name)}
+                        className={`flex items-start gap-3 px-3 py-3 rounded-xl border-2 text-sm font-medium transition-all text-left w-full ${
+                          nr && selected
+                            ? "bg-red-50 border-red-400"
+                            : nr
+                            ? "bg-red-50 border-red-200 cursor-not-allowed"
+                            : selected
+                            ? "bg-green-50 border-green-500"
+                            : "bg-slate-50 border-slate-200 hover:border-slate-400"
+                        }`}
+                      >
+                        <span
+                          className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold flex-shrink-0"
+                          style={{
+                            background: cloth.bg,
+                            color: cloth.fg,
+                            border: `1px solid ${cloth.border}`,
+                            opacity: nr ? 0.5 : 1,
+                          }}
+                        >
+                          {horse.number}
+                        </span>
+                        <div className="flex-1 min-w-0">
+                          <div className={`font-semibold text-base leading-tight ${nr ? "line-through text-slate-400" : "text-slate-900"}`}>
+                            {horse.name}
+                            {nr && <span className="ml-2 text-xs font-bold text-red-600 no-underline inline-block" style={{ textDecoration: "none" }}>Non-runner</span>}
+                          </div>
+                          <div className="text-xs mt-1 leading-snug text-slate-500">
+                            {horse.jockey?.trim() ? `J. ${horse.jockey}` : ""}
+                            {horse.jockey?.trim() && horse.trainer?.trim() ? " · " : ""}
+                            {horse.trainer?.trim() ? `T. ${horse.trainer}` : ""}
+                            {!horse.jockey?.trim() && !horse.trainer?.trim() && <span className="italic opacity-50">No jockey/trainer info</span>}
+                          </div>
+                          {form && !nr && (
+                            <div className="text-xs mt-1 font-mono text-slate-400">Form: {form}</div>
+                          )}
+                        </div>
+                        {selected && (
+                          <div className="flex-shrink-0 mt-0.5">
+                            <CheckCircle className={`w-6 h-6 ${nr ? "text-red-500" : "text-green-600"}`} />
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {selections[race.id] && (
+                  <p className="text-xs text-slate-400 mt-3">
+                    Selected: <span className="font-semibold text-slate-700">{selections[race.id]}</span>
+                    {bestChance === race.id && <span className="ml-2 text-amber-500 font-semibold">★ Best Chance</span>}
+                  </p>
+                )}
               </div>
-              {selections[race.id] && (
-                <p className="text-xs text-slate-400 mt-3">
-                  Selected: <span className="font-semibold text-slate-700">{selections[race.id]}</span>
-                  {bestChance === race.id && <span className="ml-2 text-amber-500 font-semibold">★ Best Chance</span>}
-                </p>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
+
         {!bestChance && allSelected && (
           <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm text-amber-700 mb-4">
             <Star className="w-4 h-4 inline mr-1" /> Don&apos;t forget to mark your <strong>Best Chance</strong> — it scores double points!
           </div>
         )}
-          <button onClick={handleSubmit} disabled={!allSelected || !bestChance || saving || hasNonRunnerPick}
+        <button onClick={handleSubmit} disabled={!allSelected || !bestChance || saving || hasNonRunnerPick}
           className="w-full h-12 bg-slate-900 hover:bg-slate-700 text-white rounded-xl text-base font-semibold flex items-center justify-center gap-2 disabled:opacity-50">
           <Send className="w-4 h-4" />
           {saving ? "Saving..." : editingEntryId ? "Update my picks" : "Submit Entry"}
