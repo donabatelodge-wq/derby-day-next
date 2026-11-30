@@ -41,12 +41,13 @@ function parseSheetsRows(paste: string) {
     .filter(line => line.length > 0)
     .map((line, idx) => {
       const cols = line.includes("\t") ? line.split("\t") : line.split(",");
-      const [colNumber, colName, colJockey, colTrainer] = cols.map(c => (c ?? "").trim());
+      const [colNumber, colName, colJockey, colTrainer, colForm] = cols.map(c => (c ?? "").trim());
       return {
         number: Number(colNumber) || idx + 1,
         name: colName || "",
         jockey: colJockey || "",
         trainer: colTrainer || "",
+        form: colForm || "",
       };
     })
     .filter(h => h.name);
@@ -621,9 +622,9 @@ export default function AdminRacesContent() {
               </div>
               <div>
                 <label className="text-xs font-medium mb-1 block" style={{ color: "var(--text-muted)" }}>
-                  Paste runners (Number, Name, Jockey, Trainer)
+                  Paste runners (Number, Name, Jockey, Trainer, Form)
                 </label>
-                <textarea rows={6} placeholder={"4\tHighland Reel\tR L Moore\tA P O'Brien\n7\tSea Of Class\tJ Doyle\tW Haggas"}
+                <textarea rows={6} placeholder={"4\tHighland Reel\tR L Moore\tA P O'Brien\t1-2P31\n7\tSea Of Class\tJ Doyle\tW Haggas\t2F-114"}
                   value={sheetsForm.paste} onChange={e => setSheetsForm(f => ({ ...f, paste: e.target.value }))}
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-mono" />
                 <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
