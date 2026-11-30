@@ -19,6 +19,7 @@ import { PickReminders } from "@/components/group/pick-reminders";
 import { RemovedPlayers } from "@/components/group/removed-players";
 import { QrCodeButton } from "@/components/group/qr-code-button";
 import { PlayerPicks } from "@/components/group/player-picks";
+import { isChristmasSeason, SnowOverlay, GarlandLights, SantaHat, Confetti } from "@/components/seasonal/christmas";
 
 const STATUS_CONFIG = {
   upcoming:    { label: "Upcoming",    Icon: Clock,        color: "text-blue-600",  bg: "bg-blue-50",  border: "border-blue-200"  },
@@ -444,7 +445,9 @@ export default function GroupDetailPage() {
   const nameFor = (email: string, participantName?: string | null) =>
     (group.member_names || {})[email] || participantName || email.split("@")[0];
   const winners = leaderboard.filter((_, i) => ranks[i] === 1);
-
+    // Christmas theme: automatic 1 Dec to 6 Jan, horse racing groups only.
+  const festive = group.type === "horse_racing" && isChristmasSeason(now);
+  
   const formatAmount = (cents: number, currency: string) =>
     new Intl.NumberFormat("en-IE", { style: "currency", currency: (currency || "eur").toUpperCase() }).format(cents / 100);
 
@@ -704,9 +707,15 @@ export default function GroupDetailPage() {
     <div className="min-h-screen" style={{ background: "var(--bg)" }}>
       <div className="max-w-2xl mx-auto px-4 pb-24">
 
-        {/* Hero Header */}
-        <div className="rounded-b-3xl px-6 pt-8 pb-7 mb-6 -mx-4"
+         {/* Hero Header */}
+        <div className={`rounded-b-3xl px-6 pt-8 pb-7 mb-6 -mx-4 ${festive ? "relative overflow-hidden" : ""}`}
           style={{ background: "linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f4c2a 100%)" }}>
+          {festive && (
+            <>
+              <SnowOverlay />
+              <GarlandLights />
+            </>
+          )}
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-semibold tracking-widest text-green-400 uppercase">
               {group.type === "last_man_standing" ? "⚽ Football" : "🏇 Horse Racing"}
@@ -891,7 +900,8 @@ export default function GroupDetailPage() {
                   </div>
                 )}
                 {group.type === "horse_racing" && groupStatus === "completed" && leaderboard.length > 0 && (
-                  <div className="rounded-3xl border-2 border-amber-400 bg-amber-50 px-6 py-5 flex items-center gap-3">
+                    <div className="relative overflow-hidden rounded-3xl border-2 border-amber-400 bg-amber-50 px-6 py-5 flex items-center gap-3">
+                    {festive && <Confetti />}
                     <span className="text-4xl flex-shrink-0">🏆</span>
                     <div className="flex-1">
                       <p className="font-bold text-amber-800 text-lg">
@@ -969,9 +979,9 @@ export default function GroupDetailPage() {
                         <div key={row.email} className={row.email === currentUserEmail ? "bg-green-50" : ""}>
                           <div className="flex items-center justify-between px-6 py-4">
                             <div className="flex items-center gap-3">
-                              <span className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-black flex-shrink-0
+                              <span className={`relative w-9 h-9 rounded-full flex items-center justify-center text-sm font-black flex-shrink-0
                     ${ranks[i] === 1 ? "bg-amber-400 text-white" : ranks[i] === 2 ? "bg-slate-300 text-white" : ranks[i] === 3 ? "bg-orange-300 text-white" : "bg-slate-100 text-slate-400"}`}>
-                   {ranks[i]}
+                    {ranks[i]}{festive && ranks[i] === 1 && <SantaHat />}
                   </span>
                               <span className="text-base font-medium" style={{ color: "var(--text-primary)" }}>
                                 {(isMember || isOwner || isAdmin) ? ((group.member_names || {})[row.email] || row.participantName || row.email.split("@")[0]) : `Player ${i + 1}`}
