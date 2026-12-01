@@ -252,7 +252,7 @@ export default function AdminRacesContent() {
     if (!sheetsForm.race_number.trim()) { setSheetsError("Please enter a race number."); return; }
     if (!/^\d{2}:\d{2}$/.test(sheetsForm.race_time)) { setSheetsError("Please set the race time (24-hour, e.g. 13:30)."); return; }
     const horses = parseSheetsRows(sheetsForm.paste);
-    if (horses.length === 0) { setSheetsError("No runners found in the pasted text. Expected columns: Number, Name, Jockey, Trainer."); return; }
+    if (horses.length === 0) { setSheetsError("No runners found in the pasted text. Expected columns: Number, Name, Jockey, Trainer, Form (optional)."); return; }
     setSheetsSaving(true);
     const { error } = await supabase.from("races").insert({
       meeting_id: meetingId,
@@ -554,7 +554,7 @@ export default function AdminRacesContent() {
               {showApiImport ? "Cancel" : "Import"}
             </button>
           </div>
-          <p className="text-xs mb-3" style={{ color: "var(--text-muted)" }}>Fetches runners for a specific course and date. Replaces existing races.</p>
+          <p className="text-xs mb-3" style={{ color: "var(--text-muted)" }}>Fetches runners for ONE course. Replaces ALL existing races. Don't use on multi-course days.</p>
           {showApiImport && (
             <div className="space-y-3 pt-3 border-t" style={{ borderColor: "var(--border)" }}>
               <div className="grid grid-cols-2 gap-3">
@@ -592,14 +592,14 @@ export default function AdminRacesContent() {
             </button>
           </div>
           <p className="text-xs mb-3" style={{ color: "var(--text-muted)" }}>
-            Copy a range from your sheet (Number, Name, Jockey, Trainer columns) and paste it below. Creates a new race.
+            Copy a range from your sheet (Number, Name, Jockey, Trainer, Form columns) and paste it below. Creates a new race. Race Number = running order (1, 2, 3…).
           </p>
           {showSheetsImport && (
             <div className="space-y-3 pt-3 border-t" style={{ borderColor: "var(--border)" }}>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-medium mb-1 block" style={{ color: "var(--text-muted)" }}>Race Number</label>
-                  <input type="number" value={sheetsForm.race_number} onChange={e => setSheetsForm(f => ({ ...f, race_number: e.target.value }))}
+                  <input type="number" placeholder="1, 2, 3… in running order" value={sheetsForm.race_number} onChange={e => setSheetsForm(f => ({ ...f, race_number: e.target.value }))}
                     className="w-full h-11 rounded-xl border border-slate-200 px-3 text-sm" />
                 </div>
                 <div>
@@ -611,7 +611,7 @@ export default function AdminRacesContent() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-medium mb-1 block" style={{ color: "var(--text-muted)" }}>Race Name</label>
-                  <input placeholder="Optional" value={sheetsForm.race_name} onChange={e => setSheetsForm(f => ({ ...f, race_name: e.target.value }))}
+                  <input placeholder="Course | Race name, e.g. Leopardstown | Savills Chase" value={sheetsForm.race_name} onChange={e => setSheetsForm(f => ({ ...f, race_name: e.target.value }))}
                     className="w-full h-11 rounded-xl border border-slate-200 px-3 text-sm" />
                 </div>
                 <div>
@@ -776,7 +776,7 @@ export default function AdminRacesContent() {
                           </div>
                           <div>
                             <label className="text-xs font-medium mb-1 block" style={{ color: "var(--text-muted)" }}>Race Name</label>
-                            <input value={editForm.race_name} onChange={e => setEditForm((f: any) => ({ ...f, race_name: e.target.value }))}
+                            <input placeholder="Course | Race name" value={editForm.race_name} onChange={e => setEditForm((f: any) => ({ ...f, race_name: e.target.value }))}
                               className="w-full h-11 rounded-xl border border-slate-200 px-3 text-sm" />
                           </div>
                         </div>
