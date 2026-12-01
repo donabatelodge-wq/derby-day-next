@@ -477,12 +477,12 @@ export default function AdminMeetingsContent() {
                 </div>
                 <div>
                   <label className="text-xs font-medium mb-1 block" style={{ color: "var(--text-muted)" }}>Venue</label>
-                  <input placeholder="Optional" value={form.venue} onChange={e => setForm({ ...form, venue: e.target.value })}
+                  <input placeholder="Optional (leave blank for multi-course days)" value={form.venue} onChange={e => setForm({ ...form, venue: e.target.value })}
                     className="w-full h-12 rounded-xl border border-slate-200 px-3 text-sm" />
                 </div>
                 <div>
                   <label className="text-xs font-medium mb-1 block" style={{ color: "var(--text-muted)" }}>
-                    <Clock className="w-3 h-3 inline mr-1" />Auto-close time
+                    <Clock className="w-3 h-3 inline mr-1" />Join deadline override (optional, leave blank)
                   </label>
                   <input type="datetime-local" value={form.close_at} onChange={e => setForm({ ...form, close_at: e.target.value })}
                     className="w-full h-12 rounded-xl border border-slate-200 px-3 text-sm" />
