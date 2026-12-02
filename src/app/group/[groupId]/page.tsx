@@ -19,7 +19,7 @@ import { PickReminders } from "@/components/group/pick-reminders";
 import { RemovedPlayers } from "@/components/group/removed-players";
 import { QrCodeButton } from "@/components/group/qr-code-button";
 import { PlayerPicks } from "@/components/group/player-picks";
-import { isChristmasSeason, SnowOverlay, GarlandLights, SantaHat, Confetti } from "@/components/seasonal/christmas";
+import { isChristmasSeason, SnowOverlay, GarlandLights, SantaHat, Confetti, Holly, CandyDivider, PicksCountdown, FESTIVE_GRADIENT } from "@/components/seasonal/christmas";
 
 const STATUS_CONFIG = {
   upcoming:    { label: "Upcoming",    Icon: Clock,        color: "text-blue-600",  bg: "bg-blue-50",  border: "border-blue-200"  },
@@ -581,6 +581,14 @@ export default function GroupDetailPage() {
     return new Date(d.getTime() - 30 * 60 * 1000);
   };
 
+    // Soonest upcoming pick lock across this group's open meetings (for the festive countdown).
+  const nextLock: Date | null = festive
+    ? (meetings
+        .map(m => ((m as any).status === "open" ? meetingLock(m) : null))
+        .filter((d): d is Date => d !== null && d.getTime() > now.getTime())
+        .sort((a, b) => a.getTime() - b.getTime())[0] ?? null)
+    : null;
+
   const tabs = [
     { id: "leaderboard", label: "Leaderboard" },
     ...(group.type === "horse_racing" ? [{ id: "meetings", label: "🏇 Select Horses" }] : []),
@@ -708,12 +716,13 @@ export default function GroupDetailPage() {
       <div className="max-w-2xl mx-auto px-4 pb-24">
 
          {/* Hero Header */}
-        <div className={`rounded-b-3xl px-6 pt-8 pb-7 mb-6 -mx-4 ${festive ? "relative overflow-hidden" : ""}`}
-          style={{ background: "linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f4c2a 100%)" }}>
+          <div className={`rounded-b-3xl px-6 pb-7 mb-6 -mx-4 ${festive ? "relative overflow-hidden pt-11" : "pt-8"}`}
+          style={{ background: festive ? FESTIVE_GRADIENT : "linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f4c2a 100%)" }}>
           {festive && (
             <>
               <SnowOverlay />
               <GarlandLights />
+              <Holly className="absolute -bottom-3 -right-3 h-16 w-16 opacity-90" />
             </>
           )}
           <div className="flex items-center justify-between mb-3">
@@ -726,7 +735,9 @@ export default function GroupDetailPage() {
             </span>
           </div>
 
+          {festive && <p className="text-sm font-semibold text-white/90 mb-1">🎄 Merry Christmas from Derby Day</p>}
           <h1 className="text-3xl font-black text-white mb-3 leading-tight">{group.name}</h1>
+          {festive && nextLock && <div className="mb-4"><PicksCountdown target={nextLock} /></div>}
 
           <div className="flex items-center gap-3 flex-wrap mb-6">
             <span className="text-sm text-white/60">
@@ -880,7 +891,7 @@ export default function GroupDetailPage() {
               if (tab.id === "lms" && firstLmsComp) { router.push(`/lms/${firstLmsComp.id}?groupId=${group.id}&tab=pick`); return; }
               setActiveTab(tab.id);
             }}
-              className={`flex-1 py-3 rounded-xl text-base font-semibold transition-colors ${activeTab === tab.id ? "bg-green-500 text-white" : ""}`}
+              className={`flex-1 py-3 rounded-xl text-base font-semibold transition-colors ${activeTab === tab.id ? (festive ? "bg-red-600 text-white" : "bg-green-500 text-white") : ""}`}
               style={activeTab !== tab.id ? { color: "var(--text-muted)" } : {}}>
               {tab.label}
             </button>
@@ -964,9 +975,10 @@ export default function GroupDetailPage() {
                   <div className="px-6 py-5 border-b flex items-center gap-2" style={{ borderColor: "var(--border)" }}>
                     <Trophy className="w-5 h-5 text-amber-500" />
                     <h2 className="font-semibold text-base" style={{ color: "var(--text-primary)" }}>
-                      {currentMeeting ? `${currentMeeting.name} Leaderboard` : "Overall Leaderboard"}
+                  {currentMeeting ? `${currentMeeting.name} Leaderboard` : "Overall Leaderboard"}{festive ? " 🎄" : ""}
                     </h2>
                   </div>
+                  {festive && <CandyDivider />}
                   {!currentMeeting && (
                     <LeaderboardNote group={group} isOwner={isOwner}
                       onSaved={note => setGroup(g => g ? ({ ...g, leaderboard_note: note } as any) : g)} />
