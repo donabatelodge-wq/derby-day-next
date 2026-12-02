@@ -7,6 +7,7 @@ import { Trophy, Star, CheckCircle, Lock, Send } from "lucide-react";
 import { toast } from "sonner";
 import Link from "next/link";
 import RaceEntryDeadlineClock, { isDeadlinePassed } from "@/components/racing/race-entry-deadline-clock";
+import { isChristmasSeason, FestiveStrip, CandyDivider, Bauble } from "@/components/seasonal/christmas";
 
 // Saddlecloth colours for runner numbers 1 to 8 (repeats from 9).
 const CLOTHS = [
@@ -66,6 +67,7 @@ export default function EnterTipsContent() {
   const [firstRaceTime, setFirstRaceTime] = useState<string | null>(null);
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [organiserNote, setOrganiserNote] = useState<string | null>(null);
+  const festive = isChristmasSeason(new Date());
 
   useEffect(() => {
     const interval = setInterval(() => setTick(t => t + 1), 1000);
@@ -373,8 +375,14 @@ export default function EnterTipsContent() {
   return (
     <div className="min-h-screen" style={{ background: "var(--bg)" }}>
       <div className="max-w-xl mx-auto px-4 py-10">
-        {meetingDate && firstRaceTime && (
+       {meetingDate && firstRaceTime && (
           <RaceEntryDeadlineClock meetingDate={meetingDate} firstRaceTime={firstRaceTime} />
+        )}
+        {festive && (
+          <FestiveStrip
+            title={`Happy Christmas${firstName.trim() ? `, ${firstName.trim()}` : ""}!`}
+            sub={lockLabel ? `Picks close ${lockLabel} · good luck` : "Good luck"}
+          />
         )}
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-slate-900">{meeting.name}</h1>
@@ -415,7 +423,9 @@ export default function EnterTipsContent() {
             const { course, title } = splitRaceName(race.race_name);
             const cs = course ? courseStyle(course) : null;
             return (
-              <div key={race.id} className="bg-white rounded-2xl p-5 border border-slate-100">
+               <div key={race.id} className={`bg-white rounded-2xl p-5 border border-slate-100 ${festive ? "overflow-hidden" : ""}`}>
+                {festive && <CandyDivider className="-mx-5 -mt-5 mb-4" />}
+                 
                 <div className="flex items-center justify-between gap-3 mb-4">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -438,7 +448,7 @@ export default function EnterTipsContent() {
                         : "border-slate-200 text-slate-400 hover:border-amber-300 hover:text-amber-500 disabled:opacity-30"
                     }`}
                   >
-                    <Star className="w-3.5 h-3.5" />
+                    {festive && bestChance === race.id ? <Bauble size={14} /> : <Star className="w-3.5 h-3.5" />}
                     Best Chance
                   </button>
                 </div>
