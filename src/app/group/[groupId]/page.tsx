@@ -354,7 +354,7 @@ export default function GroupDetailPage() {
 
       const [{ data: g }, { data: allM }] = await Promise.all([
         supabase.from("groups").select("*").eq("id", groupId).single(),
-        supabase.from("meetings").select("*"),
+      supabase.from("meetings").select("*").order("date", { ascending: true }).order("name", { ascending: true }),
       ]);
 
       if (!g) { setLoading(false); return; }
