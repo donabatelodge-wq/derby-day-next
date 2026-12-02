@@ -5,6 +5,7 @@ import { HomeButtons } from "@/components/home/home-buttons";
 import { IosAddToHomeScreenOverlay } from "@/components/home/ios-add-to-homescreen-overlay";
 import { HowItWorksCard } from "@/components/home/how-it-works-card";
 import { UpcomingFestivalsCard, type FestivalItem } from "@/components/home/upcoming-festivals-card";
+import { FestiveBanner } from "@/components/seasonal/christmas";
 
 export default async function HomePage() {
   const supabase = await createClient();
@@ -82,6 +83,12 @@ export default async function HomePage() {
     }
   }
 
+  // Christmas banner: automatic 1 Dec to 6 Jan. Computed here because this is a
+  // server component and cannot call functions from the client-only seasonal file.
+  const nowDate = new Date();
+  const festive = nowDate.getMonth() === 11 || (nowDate.getMonth() === 0 && nowDate.getDate() <= 6);
+  const festiveGroup = myGroups.find((g: any) => g.type === "horse_racing") || null;
+
   return (
     <div className="min-h-screen flex flex-col pb-24" style={{ background: "var(--bg)" }}>
       <div className="flex-1 flex flex-col items-center px-5 py-6">
@@ -89,6 +96,30 @@ export default async function HomePage() {
 
           {user && <IosAddToHomeScreenOverlay />}
             <Link href="/install" className="w-full h-12 mb-5 rounded-2xl text-white font-bold text-base flex items-center justify-center gap-2 transition-transform active:scale-95" style={{ background: "linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)" }}>📲 Install the app on your phone</Link>
+
+          {festive && (
+            user ? (
+              festiveGroup && (
+                <div className="w-full mb-5">
+                  <FestiveBanner
+                    href={`/group/${festiveGroup.id}`}
+                    title={festiveGroup.name}
+                    sub="Tap to see the leaderboard and your picks."
+                    cta="Open competition"
+                  />
+                </div>
+              )
+            ) : (
+              <div className="w-full mb-5">
+                <FestiveBanner
+                  href="/signup"
+                  title="Christmas racing competitions on Derby Day"
+                  sub="Create a free account and join in."
+                  cta="Create free account"
+                />
+              </div>
+            )
+          )}
 
           {myGroups.length > 0 && (
             <div className="w-full mb-6">
