@@ -88,6 +88,8 @@ export default async function HomePage() {
   const nowDate = new Date();
   const festive = nowDate.getMonth() === 11 || (nowDate.getMonth() === 0 && nowDate.getDate() <= 6);
   const festiveGroup = myGroups.find((g: any) => g.type === "horse_racing") || null;
+  // While the Christmas banner is showing, it stands in for that competition's card.
+  const listGroups = festive && festiveGroup ? myGroups.filter((g: any) => g.id !== festiveGroup.id) : myGroups;
 
   return (
     <div className="min-h-screen flex flex-col pb-24" style={{ background: "var(--bg)" }}>
@@ -104,7 +106,7 @@ export default async function HomePage() {
                   <FestiveBanner
                     href={`/group/${festiveGroup.id}`}
                     title={festiveGroup.name}
-                    sub="Tap to see the leaderboard and your picks."
+                    sub={`${(festiveGroup.member_emails || []).length} players · tap for the leaderboard and your picks`}
                     cta="Open competition"
                   />
                 </div>
@@ -121,14 +123,14 @@ export default async function HomePage() {
             )
           )}
 
-          {myGroups.length > 0 && (
+           {listGroups.length > 0 && (
             <div className="w-full mb-6">
               <p className="text-xs font-semibold uppercase tracking-widest mb-3"
                 style={{ color: "var(--text-muted)" }}>
-                🏆 Your Live Competitions
+              {festive && festiveGroup ? "🏆 Your Other Competitions" : "🏆 Your Live Competitions"}
               </p>
               <div className="flex flex-col gap-3">
-                {myGroups.slice(0, 3).map((g, index) => {
+               {listGroups.slice(0, 3).map((g, index) => {
                   const isFirst = index === 0;
                   const emoji = g.type === "last_man_standing" ? "⚽" : "🏇";
                   return (
