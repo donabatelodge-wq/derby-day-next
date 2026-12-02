@@ -336,6 +336,7 @@ export default function GroupDetailPage() {
   const [hasPaid, setHasPaid] = useState(true);
   const [now, setNow] = useState(new Date());
   const [upgrading, setUpgrading] = useState(false);
+  const [joiningAsPlayer, setJoiningAsPlayer] = useState(false);
 
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 30000);
@@ -541,6 +542,35 @@ export default function GroupDetailPage() {
       toast.error("Couldn't start checkout. Please try again.");
       setUpgrading(false);
     }
+  };
+
+    // Lets a non-playing organiser add themselves as a player (respects the player limit).
+  const handlePlayToo = async () => {
+    if (!currentUserEmail) return;
+    const current = group.member_emails || [];
+    if (current.includes(currentUserEmail)) return;
+    if (current.length >= (group.max_players || 20)) {
+      toast.error("The group is full. Raise the player limit first.");
+      return;
+    }
+    setJoiningAsPlayer(true);
+    const { data: { user } } = await supabase.auth.getUser();
+    let fullName = currentUserEmail.split("@")[0];
+    if (user) {
+      const { data: p } = await supabase.from("profiles").select("full_name").eq("id", user.id).single();
+      if (p?.full_name) fullName = p.full_name;
+    }
+    const emails = [...current, currentUserEmail];
+    const names = { ...(group.member_names || {}), [currentUserEmail]: fullName };
+    const { error } = await supabase.from("groups").update({ member_emails: emails, member_names: names }).eq("id", group.id);
+    if (error) {
+      toast.error("Couldn't add you as a player. Please try again.");
+      setJoiningAsPlayer(false);
+      return;
+    }
+    setGroup({ ...group, member_emails: emails, member_names: names });
+    setJoiningAsPlayer(false);
+    toast.success("You're in! Pick your horses.");
   };
 
   const createLmsCompetition = async () => {
@@ -750,14 +780,14 @@ export default function GroupDetailPage() {
           </div>
 
           <div className="flex flex-col gap-3">
-            {group.type === "horse_racing" && meetings.length === 1 && (
+            {group.type === "horse_racing" && isMember && meetings.length === 1 && ( 
               <Link href={`/enter-tips?meetingId=${meetings[0].id}&groupId=${group.id}`}
                 className="flex items-center justify-center gap-2 w-full h-14 rounded-2xl text-lg font-black text-white active:scale-95 transition-all"
                 style={{ background: "linear-gradient(135deg, #f97316 0%, #ea580c 100%)" }}>
                 🐴 Select Horses
               </Link>
             )}
-            {group.type === "horse_racing" && meetings.length > 1 && (
+            {group.type === "horse_racing" && isMember && meetings.length > 1 && ( 
               <button onClick={() => setActiveTab("meetings")}
                 className="flex items-center justify-center gap-2 w-full h-14 rounded-2xl text-lg font-black text-white active:scale-95 transition-all"
                 style={{ background: "linear-gradient(135deg, #f97316 0%, #ea580c 100%)" }}>
@@ -798,6 +828,18 @@ export default function GroupDetailPage() {
             </div>
           )}
         </div>
+
+         {isOwner && !isMember && group.type === "horse_racing" && (
+          <div className="mb-6 rounded-3xl p-6 border-2 border-green-300 bg-green-50">
+            <p className="font-semibold text-base text-green-800">You&apos;re managing this competition</p>
+            <p className="text-sm text-green-700 mt-0.5">You aren&apos;t a player, so you can&apos;t pick horses or appear on the leaderboard. Want to play too?</p>
+            <button onClick={handlePlayToo} disabled={joiningAsPlayer}
+              className="mt-3 w-full h-12 rounded-2xl text-white text-sm font-bold disabled:opacity-50 transition-all active:scale-95"
+              style={{ background: "linear-gradient(135deg, #22c55e 0%, #16a34a 100%)" }}>
+              {joiningAsPlayer ? "Adding you..." : "Play too"}
+            </button>
+          </div>
+        )}
 
         {group.entry_fee_enabled && !hasPaid && (
           <div className="mb-6 rounded-3xl p-6 border-2 border-green-300 bg-green-50">
