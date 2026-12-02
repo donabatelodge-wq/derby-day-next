@@ -68,6 +68,7 @@ export default function EnterTipsContent() {
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [organiserNote, setOrganiserNote] = useState<string | null>(null);
   const festive = isChristmasSeason(new Date());
+  const [notMember, setNotMember] = useState(false);
 
   useEffect(() => {
     const interval = setInterval(() => setTick(t => t + 1), 1000);
@@ -98,8 +99,9 @@ export default function EnterTipsContent() {
 
       // The organiser's note (same field as the leaderboard note), shown at the top of the pick screen.
       if (groupId) {
-        const { data: g } = await supabase.from("groups").select("leaderboard_note").eq("id", groupId).maybeSingle();
+        const { data: g } = await supabase.from("groups").select("leaderboard_note, member_emails").eq("id", groupId).maybeSingle();
         const note = (g as any)?.leaderboard_note;
+        if (g && !(((g as any).member_emails || []) as string[]).includes(user.email ?? "")) setNotMember(true); 
         if (typeof note === "string" && note.trim()) setOrganiserNote(note.trim());
       }
 
@@ -249,6 +251,17 @@ export default function EnterTipsContent() {
   if (!meeting) return (
     <div className="min-h-screen flex items-center justify-center" style={{ background: "var(--bg)", color: "var(--text-muted)" }}>
       Meeting not found.
+    </div>
+  );
+
+  if (notMember) return (
+    <div className="min-h-screen flex flex-col items-center justify-center px-4 text-center" style={{ background: "var(--bg)" }}>
+      <div className="w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center mb-4">
+        <Trophy className="w-8 h-8 text-amber-500" />
+      </div>
+      <h2 className="text-2xl font-bold mb-2" style={{ color: "var(--text-primary)" }}>You&apos;re not a player in this competition</h2>
+      <p className="mb-6" style={{ color: "var(--text-muted)" }}>Only players can make picks. If you organise it, go back and tap &quot;Play too&quot;.</p>
+      <Link href={`/group/${groupId}`} className="text-sm underline" style={{ color: "var(--text-muted)" }}>Back to competition</Link>
     </div>
   );
 
